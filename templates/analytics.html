@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics - Fashion Bot{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4">
+    <h1 class="text-2xl md:text-3xl font-bold text-gray-900 mb-6 md:mb-8 text-center">Wardrobe Analytics</h1>
+    
+    <!-- Overview Stats -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 mb-8">
+        <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 text-center">
+            <div class="text-3xl md:text-4xl font-bold text-fashion-purple mb-2">{{ total_clothes }}</div>
+            <div class="text-sm md:text-base text-gray-600">Total Items</div>
+        </div>
+        <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 text-center">
+            <div class="text-3xl md:text-4xl font-bold text-green-600 mb-2">{{ never_worn }}</div>
+            <div class="text-sm md:text-base text-gray-600">Never Worn</div>
+        </div>
+        <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 text-center">
+            <div class="text-3xl md:text-4xl font-bold text-blue-600 mb-2">{{ recently_worn }}</div>
+            <div class="text-sm md:text-base text-gray-600">Worn This Week</div>
+        </div>
+    </div>
+
+    <!-- Category Usage Stats -->
+    <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 mb-8">
+        <h2 class="text-xl md:text-2xl font-bold text-gray-900 mb-4 md:mb-6">Category Usage</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {% for category, count, total_usage in category_stats %}
+            <div class="p-4 bg-gray-50 rounded-lg">
+                <h3 class="font-semibold text-lg mb-2">{{ category.title() }}</h3>
+                <div class="space-y-1 text-sm text-gray-600">
+                    <p><span class="font-medium">Items:</span> {{ count }}</p>
+                    <p><span class="font-medium">Total Usage:</span> {{ total_usage or 0 }} times</p>
+                    <p><span class="font-medium">Avg per Item:</span> {{ "%.1f"|format((total_usage or 0) / count) if count > 0 else 0 }}</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Most Worn Items -->
+    <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 mb-8">
+        <h2 class="text-xl md:text-2xl font-bold text-gray-900 mb-4 md:mb-6">Most Worn Items</h2>
+        {% if most_worn %}
+        <div class="space-y-3">
+            {% for clothing in most_worn %}
+            <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <div class="flex items-center space-x-3">
+                    {% if clothing.image_path %}
+                        <img src="{{ url_for('static', filename=clothing.image_path) }}" 
+                             alt="{{ clothing.name }}" 
+                             class="w-12 h-12 object-cover rounded">
+                    {% else %}
+                        <div class="w-12 h-12 bg-gray-200 rounded flex items-center justify-center">
+                            <span class="text-gray-400 text-lg">👕</span>
+                        </div>
+                    {% endif %}
+                    <div>
+                        <h3 class="font-semibold">{{ clothing.name }}</h3>
+                        <p class="text-sm text-gray-600">{{ clothing.category.title() }} • {{ clothing.color }}</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="text-lg font-bold text-blue-600">{{ clothing.usage_count }} times</div>
+                    {% if clothing.last_worn %}
+                    <div class="text-xs text-gray-500">{{ clothing.last_worn.strftime('%m/%d/%Y') }}</div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-gray-500 text-center py-8">No usage data available yet.</p>
+        {% endif %}
+    </div>
+
+    <!-- Least Worn Items -->
+    <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 mb-8">
+        <h2 class="text-xl md:text-2xl font-bold text-gray-900 mb-4 md:mb-6">Items Needing Attention</h2>
+        {% if least_worn %}
+        <div class="space-y-3">
+            {% for clothing in least_worn %}
+            <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <div class="flex items-center space-x-3">
+                    {% if clothing.image_path %}
+                        <img src="{{ url_for('static', filename=clothing.image_path) }}" 
+                             alt="{{ clothing.name }}" 
+                             class="w-12 h-12 object-cover rounded">
+                    {% else %}
+                        <div class="w-12 h-12 bg-gray-200 rounded flex items-center justify-center">
+                            <span class="text-gray-400 text-lg">👕</span>
+                        </div>
+                    {% endif %}
+                    <div>
+                        <h3 class="font-semibold">{{ clothing.name }}</h3>
+                        <p class="text-sm text-gray-600">{{ clothing.category.title() }} • {{ clothing.color }}</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="text-lg font-bold text-green-600">{{ clothing.usage_count }} times</div>
+                    {% if clothing.last_worn %}
+                    <div class="text-xs text-gray-500">{{ clothing.last_worn.strftime('%m/%d/%Y') }}</div>
+                    {% else %}
+                    <div class="text-xs text-green-600">Never worn</div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-gray-500 text-center py-8">All items are being used regularly!</p>
+        {% endif %}
+    </div>
+
+    <!-- Items Not Worn Recently -->
+    {% if not_worn_recently %}
+    <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 mb-8">
+        <h2 class="text-xl md:text-2xl font-bold text-gray-900 mb-4 md:mb-6">Items Not Worn Recently (30+ days)</h2>
+        <div class="space-y-3">
+            {% for clothing in not_worn_recently %}
+            <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <div class="flex items-center space-x-3">
+                    {% if clothing.image_path %}
+                        <img src="{{ url_for('static', filename=clothing.image_path) }}" 
+                             alt="{{ clothing.name }}" 
+                             class="w-12 h-12 object-cover rounded">
+                    {% else %}
+                        <div class="w-12 h-12 bg-gray-200 rounded flex items-center justify-center">
+                            <span class="text-gray-400 text-lg">👕</span>
+                        </div>
+                    {% endif %}
+                    <div>
+                        <h3 class="font-semibold">{{ clothing.name }}</h3>
+                        <p class="text-sm text-gray-600">{{ clothing.category.title() }} • {{ clothing.color }}</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="text-lg font-bold text-yellow-600">{{ clothing.usage_count }} times</div>
+                    {% if clothing.last_worn %}
+                    <div class="text-xs text-gray-500">{{ clothing.last_worn.strftime('%m/%d/%Y') }}</div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Tips Section -->
+    <div class="bg-gradient-to-r from-fashion-purple to-fashion-pink rounded-lg p-6 md:p-8 text-white">
+        <h2 class="text-xl md:text-2xl font-bold mb-4">💡 Smart Tips</h2>
+        <div class="space-y-3 text-sm md:text-base">
+            {% if never_worn > 0 %}
+            <p>• You have {{ never_worn }} items that have never been worn. Consider trying them out!</p>
+            {% endif %}
+            {% if not_worn_recently|length > 0 %}
+            <p>• {{ not_worn_recently|length }} items haven't been worn in over 30 days. Time to rediscover them!</p>
+            {% endif %}
+            {% if recently_worn < total_clothes * 0.3 %}
+            <p>• Only {{ recently_worn }} items were worn this week. Try rotating your wardrobe more!</p>
+            {% endif %}
+            <p>• Use the smart recommendations to discover new outfit combinations!</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

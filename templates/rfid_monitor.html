@@ -1,0 +1,315 @@
+{% extends "base.html" %}
+
+{% block title %}RFID Monitor - Fashion Bot{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4">
+    <h1 class="text-2xl md:text-3xl font-bold text-gray-900 mb-6 md:mb-8 text-center">Live RFID Monitor</h1>
+    
+    <!-- Connection Status -->
+    <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 mb-6">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg md:text-xl font-semibold">Connection Status</h2>
+            <div id="connection-status" class="flex items-center space-x-2">
+                <div id="status-indicator" class="w-3 h-3 bg-red-500 rounded-full"></div>
+                <span id="status-text" class="text-sm font-medium">Disconnected</span>
+            </div>
+        </div>
+        <div id="status-message" class="mt-2 text-sm text-gray-600"></div>
+    </div>
+
+    <!-- ESP32 Status -->
+    <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 mb-6">
+        <h2 class="text-lg md:text-xl font-semibold mb-4">ESP32 Status</h2>
+        <div id="esp32-status" class="text-sm text-gray-600">
+            <div class="animate-pulse">Checking ESP32 connection...</div>
+        </div>
+    </div>
+
+    <!-- Recent Scans -->
+    <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 mb-6">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-lg md:text-xl font-semibold">Recent RFID Scans</h2>
+            <button onclick="clearRecentScans()" class="text-sm text-red-600 hover:text-red-800 font-medium">
+                Clear All
+            </button>
+        </div>
+        <div id="recent-scans" class="space-y-3">
+            <div class="text-center text-gray-500 py-8">
+                <div class="text-4xl mb-2">📡</div>
+                <p>Waiting for RFID scans...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Statistics -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 mb-6">
+        <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 text-center">
+            <div id="total-scans" class="text-3xl md:text-4xl font-bold text-fashion-purple mb-2">0</div>
+            <div class="text-sm md:text-base text-gray-600">Total Scans Today</div>
+        </div>
+        <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 text-center">
+            <div id="unique-items" class="text-3xl md:text-4xl font-bold text-blue-600 mb-2">0</div>
+            <div class="text-sm md:text-base text-gray-600">Unique Items Scanned</div>
+        </div>
+        <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 text-center">
+            <div id="last-scan-time" class="text-lg md:text-xl font-bold text-green-600 mb-2">--:--</div>
+            <div class="text-sm md:text-base text-gray-600">Last Scan Time</div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="bg-gradient-to-r from-fashion-purple to-fashion-pink rounded-lg p-6 md:p-8 text-white">
+        <h2 class="text-xl md:text-2xl font-bold mb-4">Quick Actions</h2>
+        <div class="flex flex-col sm:flex-row gap-3 md:gap-4">
+            <button onclick="testRFIDScan()" 
+                    class="bg-white text-fashion-purple px-4 md:px-6 py-2 md:py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors text-sm md:text-base">
+                🧪 Test RFID Scan
+            </button>
+            <button onclick="clearRecentScans()" 
+                    class="bg-transparent border-2 border-white px-4 md:px-6 py-2 md:py-3 rounded-lg font-semibold hover:bg-white hover:text-fashion-purple transition-colors text-sm md:text-base">
+                🗑️ Clear Recent Scans
+            </button>
+            <a href="{{ url_for('wardrobe') }}" 
+               class="bg-transparent border-2 border-white px-4 md:px-6 py-2 md:py-3 rounded-lg font-semibold hover:bg-white hover:text-fashion-purple transition-colors text-sm md:text-base text-center">
+                👗 View Wardrobe
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Socket.IO Script -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+
+<script>
+let socket;
+let scanCount = 0;
+let uniqueItems = new Set();
+let recentScans = [];
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize Socket.IO connection
+    socket = io();
+    
+    // Connection events
+    socket.on('connect', function() {
+        updateConnectionStatus(true, 'Connected to Fashion Bot RFID system');
+        socket.emit('join_rfid_monitor');
+    });
+    
+    socket.on('disconnect', function() {
+        updateConnectionStatus(false, 'Disconnected from server');
+    });
+    
+    socket.on('status', function(data) {
+        document.getElementById('status-message').textContent = data.message;
+    });
+    
+    // RFID scan events
+    socket.on('esp32_rfid_scan', function(data) {
+        console.log('ESP32 RFID scan received:', data);
+        handleRFIDScan(data);
+    });
+    
+    socket.on('rfid_scan_update', function(data) {
+        console.log('RFID scan update received:', data);
+        handleRFIDScan(data);
+    });
+    
+    // Check ESP32 status
+    checkESP32Status();
+    
+    // Update ESP32 status every 30 seconds
+    setInterval(checkESP32Status, 30000);
+});
+
+function updateConnectionStatus(connected, message) {
+    const indicator = document.getElementById('status-indicator');
+    const text = document.getElementById('status-text');
+    const messageEl = document.getElementById('status-message');
+    
+    if (connected) {
+        indicator.className = 'w-3 h-3 bg-green-500 rounded-full';
+        text.textContent = 'Connected';
+        text.className = 'text-sm font-medium text-green-600';
+    } else {
+        indicator.className = 'w-3 h-3 bg-red-500 rounded-full';
+        text.textContent = 'Disconnected';
+        text.className = 'text-sm font-medium text-red-600';
+    }
+    
+    messageEl.textContent = message;
+}
+
+async function checkESP32Status() {
+    try {
+        const response = await fetch('/esp32/status');
+        const data = await response.json();
+        
+        const statusColor = data.status === 'online' ? 'text-green-600' : 'text-red-600';
+        const statusIcon = data.status === 'online' ? '🟢' : '🔴';
+        
+        let connectionsHtml = '';
+        if (data.active_connections && data.active_connections.length > 0) {
+            connectionsHtml = `
+                <div class="mt-3 p-2 bg-gray-50 rounded">
+                    <div class="text-sm font-medium mb-2">Connected ESP32 Devices:</div>
+                    ${data.active_connections.map(conn => `
+                        <div class="text-xs text-gray-600">
+                            <span class="font-medium">ID:</span> ${conn.id} | 
+                            <span class="font-medium">Last Seen:</span> ${conn.last_seen} |
+                            <span class="font-medium">IP:</span> ${conn.connection_info.ip || 'Unknown'}
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        } else {
+            connectionsHtml = `
+                <div class="mt-3 p-2 bg-yellow-50 rounded border border-yellow-200">
+                    <div class="text-sm text-yellow-800">
+                        <span class="font-medium">⚠️ No ESP32 devices detected</span>
+                        <br>
+                        <span class="text-xs">Make sure your ESP32 is connected to WiFi and running the RFID code</span>
+                    </div>
+                </div>
+            `;
+        }
+        
+        document.getElementById('esp32-status').innerHTML = `
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <span class="font-medium">Status:</span>
+                    <span class="${statusColor}">${statusIcon} ${data.status_text}</span>
+                </div>
+                <div>
+                    <span class="font-medium">Last Check:</span>
+                    <span class="text-gray-600">${data.timestamp}</span>
+                </div>
+                <div>
+                    <span class="font-medium">Total Clothes:</span>
+                    <span class="text-blue-600">${data.total_clothes}</span>
+                </div>
+                <div>
+                    <span class="font-medium">With RFID:</span>
+                    <span class="text-purple-600">${data.clothes_with_rfid}</span>
+                </div>
+            </div>
+            ${connectionsHtml}
+        `;
+    } catch (error) {
+        document.getElementById('esp32-status').innerHTML = `
+            <div class="text-red-600">
+                <span class="font-medium">Status:</span> 🔴 Server Error
+                <br>
+                <span class="text-sm text-gray-500">Unable to check ESP32 status</span>
+            </div>
+        `;
+    }
+}
+
+function handleRFIDScan(data) {
+    console.log('Handling RFID scan:', data);
+    scanCount++;
+    uniqueItems.add(data.clothing_id);
+    
+    // Add to recent scans
+    recentScans.unshift({
+        ...data,
+        id: Date.now()
+    });
+    
+    // Keep only last 10 scans
+    if (recentScans.length > 10) {
+        recentScans = recentScans.slice(0, 10);
+    }
+    
+    // Update statistics
+    document.getElementById('total-scans').textContent = scanCount;
+    document.getElementById('unique-items').textContent = uniqueItems.size;
+    document.getElementById('last-scan-time').textContent = new Date().toLocaleTimeString();
+    
+    // Update recent scans display
+    updateRecentScans();
+    
+    // Show notification
+    showScanNotification(data);
+    
+    console.log('Updated stats - Total scans:', scanCount, 'Unique items:', uniqueItems.size);
+}
+
+function updateRecentScans() {
+    console.log('Updating recent scans display. Total scans:', recentScans.length);
+    const container = document.getElementById('recent-scans');
+    
+    if (recentScans.length === 0) {
+        container.innerHTML = `
+            <div class="text-center text-gray-500 py-8">
+                <div class="text-4xl mb-2">📡</div>
+                <p>Waiting for RFID scans...</p>
+            </div>
+        `;
+        return;
+    }
+    
+    container.innerHTML = recentScans.map(scan => `
+        <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 bg-fashion-purple rounded-full flex items-center justify-center text-white font-bold">
+                    ${scan.name.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                    <h3 class="font-semibold">${scan.name}</h3>
+                    <p class="text-sm text-gray-600">${scan.category} • ${scan.color} • RFID: ${scan.rfid_tag}</p>
+                </div>
+            </div>
+            <div class="text-right">
+                <div class="text-sm font-bold text-blue-600">${scan.usage_count} times</div>
+                <div class="text-xs text-gray-500">${scan.timestamp}</div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function showScanNotification(data) {
+    // Create notification element
+    const notification = document.createElement('div');
+    notification.className = 'fixed top-4 right-4 bg-white border-l-4 border-green-500 shadow-lg rounded-lg p-4 z-50 max-w-sm';
+    notification.innerHTML = `
+        <div class="flex items-center">
+            <div class="flex-shrink-0">
+                <div class="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
+                    <span class="text-green-600 text-sm">✓</span>
+                </div>
+            </div>
+            <div class="ml-3">
+                <p class="text-sm font-medium text-gray-900">RFID Scan Detected</p>
+                <p class="text-sm text-gray-600">${data.name} (${data.category})</p>
+                <p class="text-xs text-gray-500">Usage: ${data.usage_count} times</p>
+            </div>
+        </div>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // Remove notification after 3 seconds
+    setTimeout(() => {
+        notification.remove();
+    }, 3000);
+}
+
+
+function clearRecentScans() {
+    if (confirm('Are you sure you want to clear recent scans?')) {
+        recentScans = [];
+        scanCount = 0;
+        uniqueItems.clear();
+        
+        document.getElementById('total-scans').textContent = '0';
+        document.getElementById('unique-items').textContent = '0';
+        document.getElementById('last-scan-time').textContent = '--:--';
+        
+        updateRecentScans();
+    }
+}
+</script>
+{% endblock %}

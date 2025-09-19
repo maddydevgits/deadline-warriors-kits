@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+
+{% block title %}Recommendations - Fashion Bot{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4">
+    <h1 class="text-2xl md:text-3xl font-bold text-gray-900 mb-6 md:mb-8 text-center">Get Your Perfect Outfit</h1>
+    
+    <!-- Recommendation Form -->
+    <div class="bg-white rounded-lg shadow-lg p-4 md:p-8 mb-6 md:mb-8">
+        <h2 class="text-lg md:text-xl font-semibold mb-4 md:mb-6">Tell us what you're looking for:</h2>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+            <!-- Weather Preference -->
+            <div>
+                <label for="weather-preference" class="block text-sm font-medium text-gray-700 mb-2">Weather Preference</label>
+                <select id="weather-preference" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-fashion-purple">
+                    <option value="">Any Weather</option>
+                    <option value="hot">Hot (Summer)</option>
+                    <option value="warm">Warm (Spring/Fall)</option>
+                    <option value="cool">Cool (Fall/Winter)</option>
+                    <option value="cold">Cold (Winter)</option>
+                </select>
+            </div>
+            
+            <!-- Occasion -->
+            <div>
+                <label for="occasion" class="block text-sm font-medium text-gray-700 mb-2">Occasion</label>
+                <select id="occasion" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-fashion-purple">
+                    <option value="">Any Occasion</option>
+                    <option value="casual">Casual</option>
+                    <option value="formal">Formal</option>
+                    <option value="party">Party</option>
+                    <option value="workout">Workout</option>
+                    <option value="beach">Beach</option>
+                    <option value="business">Business</option>
+                    <option value="date">Date</option>
+                </select>
+            </div>
+            
+            <!-- Mood -->
+            <div>
+                <label for="mood" class="block text-sm font-medium text-gray-700 mb-2">Mood Style</label>
+                <select id="mood" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-fashion-purple">
+                    <option value="">Any Mood</option>
+                    <option value="elegant">Elegant</option>
+                    <option value="casual">Casual</option>
+                    <option value="sporty">Sporty</option>
+                    <option value="trendy">Trendy</option>
+                    <option value="classic">Classic</option>
+                    <option value="bohemian">Bohemian</option>
+                    <option value="minimalist">Minimalist</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="text-center mt-4 md:mt-6">
+            <button id="get-recommendations" 
+                    class="bg-fashion-pink text-white px-6 md:px-8 py-2 md:py-3 rounded-lg font-semibold hover:bg-pink-600 transition-colors text-sm md:text-base">
+                Get Recommendations
+            </button>
+        </div>
+    </div>
+
+    <!-- Current Weather Info -->
+    <div class="bg-gradient-to-r from-fashion-blue to-fashion-purple rounded-lg p-4 md:p-6 text-white mb-6 md:mb-8">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3">
+            <h2 class="text-lg md:text-xl font-semibold">Current Weather</h2>
+            <div class="flex items-center space-x-2 w-full sm:w-auto">
+                <input type="text" id="city-input" placeholder="Enter city name" 
+                       class="px-3 py-1 rounded text-gray-800 text-sm flex-1 sm:flex-none" 
+                       value="{{ weather_data.location }}">
+                <button id="update-weather" 
+                        class="bg-white text-fashion-purple px-3 py-1 rounded text-sm font-medium hover:bg-gray-100 whitespace-nowrap">
+                    Update
+                </button>
+            </div>
+        </div>
+        
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4">
+            <div class="text-center">
+                <div class="text-2xl md:text-3xl font-bold">{{ weather_data.temperature }}°C</div>
+                <div class="text-xs md:text-sm opacity-90">Temperature</div>
+            </div>
+            <div class="text-center">
+                <div class="text-sm md:text-lg font-bold">{{ weather_data.description }}</div>
+                <div class="text-xs md:text-sm opacity-90">Condition</div>
+            </div>
+            <div class="text-center">
+                <div class="text-sm md:text-lg font-bold">{{ weather_data.location }}</div>
+                <div class="text-xs md:text-sm opacity-90">Location</div>
+            </div>
+            <div class="text-center">
+                <div class="text-sm md:text-lg font-bold">{{ weather_data.humidity }}%</div>
+                <div class="text-xs md:text-sm opacity-90">Humidity</div>
+            </div>
+            <div class="text-center">
+                <div class="text-sm md:text-lg font-bold">{{ weather_data.wind_speed }} m/s</div>
+                <div class="text-xs md:text-sm opacity-90">Wind Speed</div>
+            </div>
+        </div>
+        
+        <!-- Weather-based recommendation hint -->
+        <div class="mt-3 md:mt-4 p-2 md:p-3 bg-white bg-opacity-20 rounded-lg">
+            <p class="text-xs md:text-sm">
+                <strong>💡 Tip:</strong> 
+                {% if weather_data.temperature > 25 %}
+                    It's hot outside! Consider selecting "Hot" weather preference for summer-appropriate clothing.
+                {% elif weather_data.temperature > 15 %}
+                    Pleasant weather! "Warm" weather preference would work well.
+                {% elif weather_data.temperature > 5 %}
+                    Cool weather ahead! Try "Cool" weather preference for fall/winter clothing.
+                {% else %}
+                    It's cold! Select "Cold" weather preference for winter-appropriate clothing.
+                {% endif %}
+            </p>
+        </div>
+    </div>
+
+    <!-- Recommendations Results -->
+    <div id="recommendations-results" class="hidden">
+        <h2 class="text-xl md:text-2xl font-bold text-gray-900 mb-4 md:mb-6">Recommended Outfits</h2>
+        <div id="recommendations-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6">
+            <!-- Recommendations will be populated here -->
+        </div>
+        
+        <div id="no-recommendations" class="hidden text-center py-8 md:py-12">
+            <div class="text-gray-400 text-4xl md:text-6xl mb-3 md:mb-4">😔</div>
+            <h3 class="text-lg md:text-xl font-semibold text-gray-600 mb-2">No recommendations found</h3>
+            <p class="text-gray-500 text-sm md:text-base">Try adjusting your preferences or add more clothing items to your wardrobe.</p>
+        </div>
+    </div>
+
+    <!-- Loading State -->
+    <div id="loading" class="hidden text-center py-8 md:py-12">
+        <div class="inline-block animate-spin rounded-full h-6 w-6 md:h-8 md:w-8 border-b-2 border-fashion-purple"></div>
+        <p class="mt-3 md:mt-4 text-gray-600 text-sm md:text-base">Finding your perfect outfit...</p>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const getRecommendationsBtn = document.getElementById('get-recommendations');
+    const recommendationsResults = document.getElementById('recommendations-results');
+    const recommendationsGrid = document.getElementById('recommendations-grid');
+    const noRecommendations = document.getElementById('no-recommendations');
+    const loading = document.getElementById('loading');
+    const updateWeatherBtn = document.getElementById('update-weather');
+    const cityInput = document.getElementById('city-input');
+    
+    // Handle city update
+    updateWeatherBtn.addEventListener('click', function() {
+        const city = cityInput.value.trim();
+        if (city) {
+            window.location.href = `/recommendations?city=${encodeURIComponent(city)}`;
+        }
+    });
+    
+    // Allow Enter key to update weather
+    cityInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            updateWeatherBtn.click();
+        }
+    });
+    
+    getRecommendationsBtn.addEventListener('click', async function() {
+        const weatherPreference = document.getElementById('weather-preference').value;
+        const occasion = document.getElementById('occasion').value;
+        const mood = document.getElementById('mood').value;
+        
+        // Show loading state
+        loading.classList.remove('hidden');
+        recommendationsResults.classList.add('hidden');
+        
+        try {
+            const response = await fetch('/get_recommendations', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    weather_preference: weatherPreference,
+                    occasion: occasion,
+                    mood: mood
+                })
+            });
+            
+            const recommendations = await response.json();
+            
+            // Hide loading state
+            loading.classList.add('hidden');
+            recommendationsResults.classList.remove('hidden');
+            
+            // Clear previous results
+            recommendationsGrid.innerHTML = '';
+            
+            if (recommendations.length === 0) {
+                noRecommendations.classList.remove('hidden');
+            } else {
+                noRecommendations.classList.add('hidden');
+                
+                // Display recommendations
+                recommendations.forEach(item => {
+                    const itemCard = createRecommendationCard(item);
+                    recommendationsGrid.appendChild(itemCard);
+                });
+            }
+            
+        } catch (error) {
+            console.error('Error fetching recommendations:', error);
+            loading.classList.add('hidden');
+            alert('Error fetching recommendations. Please try again.');
+        }
+    });
+    
+    function createRecommendationCard(item) {
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-lg shadow-lg overflow-hidden';
+        
+        const imageHtml = item.image_path 
+            ? `<img src="/static/${item.image_path}" alt="${item.name}" class="w-full h-full object-cover">`
+            : `<div class="text-gray-400 text-3xl md:text-4xl">👕</div>`;
+        
+        // Create usage indicator
+        let usageIndicator = '';
+        if (item.usage_count === 0) {
+            usageIndicator = '<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">✨ Never Worn</span>';
+        } else if (item.days_since_last_worn > 7) {
+            usageIndicator = '<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">⏰ Not Worn Recently</span>';
+        } else {
+            usageIndicator = '<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">👕 Recently Worn</span>';
+        }
+
+        card.innerHTML = `
+            <div class="h-40 md:h-48 bg-gray-200 flex items-center justify-center">
+                ${imageHtml}
+            </div>
+            <div class="p-3 md:p-4">
+                <h3 class="font-semibold text-base md:text-lg mb-2">${item.name}</h3>
+                
+                <!-- Usage Indicator -->
+                <div class="mb-2">
+                    ${usageIndicator}
+                </div>
+                
+                <div class="space-y-1 text-xs md:text-sm text-gray-600">
+                    <p><span class="font-medium">Category:</span> ${item.category.charAt(0).toUpperCase() + item.category.slice(1)}</p>
+                    <p><span class="font-medium">Color:</span> ${item.color}</p>
+                    <p><span class="font-medium">Weather:</span> ${item.weather_suitability.charAt(0).toUpperCase() + item.weather_suitability.slice(1)}</p>
+                    <p><span class="font-medium">Occasion:</span> ${item.occasion_type.charAt(0).toUpperCase() + item.occasion_type.slice(1)}</p>
+                    <p><span class="font-medium">Style:</span> ${item.mood_style.charAt(0).toUpperCase() + item.mood_style.slice(1)}</p>
+                </div>
+                
+                <!-- Usage Stats -->
+                <div class="mt-2 p-2 bg-gray-50 rounded text-xs">
+                    <div class="flex justify-between">
+                        <span class="font-medium">Worn:</span>
+                        <span class="text-blue-600 font-semibold">${item.usage_count} times</span>
+                    </div>
+                    ${item.last_worn ? `<div class="flex justify-between"><span class="font-medium">Last worn:</span><span class="text-gray-500">${item.last_worn}</span></div>` : '<div class="text-center text-gray-500 italic">Never worn</div>'}
+                </div>
+                
+                <!-- Mark as Worn Button -->
+                <button onclick="markAsWornFromRecommendation(${item.id})" 
+                        class="w-full mt-2 bg-green-500 text-white px-3 py-1 rounded text-xs font-medium hover:bg-green-600 transition-colors">
+                    ✅ Mark as Worn Today
+                </button>
+            </div>
+        `;
+        
+        return card;
+    }
+    
+    // Mark clothing as worn from recommendations
+    async function markAsWornFromRecommendation(clothingId) {
+        try {
+            const response = await fetch(`/mark_worn/${clothingId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    occasion: 'From recommendation',
+                    weather_condition: 'Unknown',
+                    notes: 'Marked as worn from recommendation'
+                })
+            });
+            
+            if (response.ok) {
+                alert('✅ Clothing marked as worn successfully!');
+                // Refresh recommendations to show updated usage
+                getRecommendationsBtn.click();
+            } else {
+                alert('Error marking clothing as worn. Please try again.');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error marking clothing as worn. Please try again.');
+        }
+    }
+});
+</script>
+{% endblock %}
